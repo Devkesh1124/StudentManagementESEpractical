@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Student Management — Frontend</title>
+    <style>
+        :root{
+          --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#7c3aed; --glass: rgba(255,255,255,0.03);
+          --success:#16a34a; --danger:#ef4444; --card-radius:14px;
+          font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+        }
+        *{box-sizing:border-box}
+        body{margin:0;background:linear-gradient(180deg,#071023 0%, #071833 100%);color:#e6eef8;min-height:100vh;padding:28px}
+        .container{max-width:1100px;margin:0 auto}
+
+        header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+        header h1{font-size:20px;margin:0}
+        header p{margin:0;color:var(--muted);font-size:13px}
+
+        .grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+
+        .card{background:linear-gradient(180deg,var(--card), rgba(12,18,30,0.6));padding:18px;border-radius:var(--card-radius);box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+        .form-group{display:flex;flex-direction:column;margin-bottom:12px}
+        label{font-size:13px;color:var(--muted);margin-bottom:6px}
+        input[type=text], input[type=number]{background:var(--glass);border:1px solid rgba(255,255,255,0.03);padding:10px;border-radius:8px;color:inherit}
+        .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:0;cursor:pointer}
+        .btn-primary{background:linear-gradient(90deg,var(--accent),#5b21b6);color:white}
+        .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+        .btn-danger{background:linear-gradient(90deg,var(--danger),#c0262f);color:white}
+
+        .table-wrap{overflow:auto}
+        table{width:100%;border-collapse:collapse;margin-top:12px}
+        th,td{padding:12px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03)}
+        th{color:var(--muted);font-size:13px}
+        td small{color:var(--muted);display:block;font-size:12px}
+
+        .controls{display:flex;gap:8px;align-items:center}
+        .search{flex:1}
+        input.search-input{width:100%;padding:9px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+
+        .pill{display:inline-flex;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);font-size:13px}
+
+        .row{display:flex;gap:12px;align-items:center}
+        .muted{color:var(--muted)}
+
+        /* modal */
+        .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center}
+        .modal{width:520px;max-width:95%;background:linear-gradient(180deg,#071428,#061028);padding:18px;border-radius:12px}
+
+        /* toast */
+        .toast-wrap{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px}
+        .toast{padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.03);min-width:220px}
+
+        /* responsive */
+        @media (max-width:880px){.grid{grid-template-columns:1fr}.card{padding:14px}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>Student Management</h1>
+            <p class="muted">Modern front-end interface for your Spring Boot Student API</p>
+        </div>
+        <div class="controls">
+            <div class="pill" id="serverStatus">Connecting...</div>
+            <button class="btn btn-ghost" id="refreshBtn">Refresh</button>
+            <button class="btn btn-ghost" id="exportBtn">Export JSON</button>
+        </div>
+    </header>
+
+    <main class="grid">
+        <!-- Left: form -->
+        <section class="card" aria-labelledby="formTitle">
+            <h3 id="formTitle">Add / Update Student</h3>
+            <form id="studentForm" onsubmit="return false">
+                <div class="form-group">
+                    <label for="roll">Roll (unique)</label>
+                    <input id="roll" type="number" min="1" required />
+                </div>
+                <div class="form-group">
+                    <label for="name">Full name</label>
+                    <input id="name" type="text" placeholder="e.g. Rahul Sharma" required />
+                </div>
+                <div class="form-group">
+                    <label for="branch">Branch</label>
+                    <input id="branch" type="text" placeholder="e.g. Computer Science" required />
+                </div>
+                <div style="display:flex;gap:8px;margin-top:8px">
+                    <button class="btn btn-primary" id="saveBtn">Save</button>
+                    <button class="btn btn-ghost" id="resetBtn" type="button">Reset</button>
+                </div>
+                <small class="muted" style="display:block;margin-top:10px">Tip: Use a roll number to update an existing student via PUT.</small>
+            </form>
+
+            <hr style="margin:16px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)" />
+
+            <div class="row" style="justify-content:space-between">
+                <div style="flex:1;margin-right:12px">
+                    <input class="search-input" id="searchInput" placeholder="Search by name, branch, or roll" />
+                </div>
+                <select id="pageSize" style="padding:8px;border-radius:8px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,0.03)">
+                    <option value="5">5 / page</option>
+                    <option value="10" selected>10 / page</option>
+                    <option value="25">25 / page</option>
+                </select>
+            </div>
+
+        </section>
+
+        <!-- Right: table -->
+        <section class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+                <h3 style="margin:0">Students</h3>
+                <div class="muted">Showing <span id="count">0</span> students</div>
+            </div>
+
+            <div class="table-wrap">
+                <table aria-live="polite">
+                    <thead>
+                    <tr><th>Roll</th><th>Name</th><th>Branch</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="studentsTbody">
+                    <!-- rows injected -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+                <div class="muted">Page <span id="currentPage">1</span></div>
+                <div style="display:flex;gap:8px">
+                    <button class="btn btn-ghost" id="prevPage">Prev</button>
+                    <button class="btn btn-ghost" id="nextPage">Next</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+</div>
+
+<!-- modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+        <h4 id="modalTitle">Confirm</h4>
+        <p id="modalBody">Are you sure?</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+            <button class="btn btn-ghost" id="modalCancel">Cancel</button>
+            <button class="btn btn-danger" id="modalConfirm">Yes, Delete</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+    /* ---------- Configuration ---------- */
+    const API_BASE = 'http://localhost:8090/student'; // assumes same origin; change if backend runs elsewhere
+
+    /* ---------- State ---------- */
+    let students = [];
+    let filtered = [];
+    let page = 1;
+    let pageSize = parseInt(document.getElementById('pageSize').value,10);
+    let lastDeleted = null;
+
+    /* ---------- UI helpers ---------- */
+    const toastWrap = document.getElementById('toastWrap');
+    function toast(msg, opts={}){
+      const el = document.createElement('div'); el.className='toast'; el.textContent=msg;
+      toastWrap.appendChild(el);
+      if(!opts.persistent) setTimeout(()=>el.remove(), opts.timeout||3500);
+    }
+
+    function setServerStatus(text, ok=true){
+      const el = document.getElementById('serverStatus'); el.textContent = text;
+      el.style.border = ok ? '1px solid rgba(124,58,237,0.25)' : '1px solid rgba(239,68,68,0.25)';
+    }
+
+    /* ---------- Data calls ---------- */
+    async function fetchStudents(){
+      try{
+        const res = await fetch(API_BASE, {cache:'no-store'});
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        students = Array.isArray(data) ? data : [];
+        setServerStatus('Connected', true);
+        toast('Loaded students');
+        applyFilters();
+      }catch(err){
+        console.error('fetchStudents',err);
+        setServerStatus('Offline', false);
+        toast('Failed to load students: '+err.message);
+      }
+    }
+
+    async function addStudentApi(student){
+      const res = await fetch(API_BASE, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(student)
+      });
+      if(!res.ok) throw new Error('Add failed: '+res.status);
+      return await res.text();
+    }
+    async function updateStudentApi(roll, student){
+      const res = await fetch(API_BASE + '/' + encodeURIComponent(roll), {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(student)
+      });
+      if(!res.ok) throw new Error('Update failed: '+res.status);
+      return await res.text();
+    }
+    async function deleteStudentApi(roll){
+      const res = await fetch(API_BASE + '/' + encodeURIComponent(roll), {method:'DELETE'});
+      if(!res.ok) throw new Error('Delete failed: '+res.status);
+      return await res.text();
+    }
+
+    /* ---------- UI rendering ---------- */
+    function applyFilters(){
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      filtered = students.filter(s => {
+        const r = String(s.roll || '').toLowerCase();
+        const n = (s.name||'').toLowerCase();
+        const b = (s.branch||'').toLowerCase();
+        return !q || r.includes(q) || n.includes(q) || b.includes(q);
+      });
+      renderTable();
+    }
+
+    function renderTable(){
+      const tbody = document.getElementById('studentsTbody'); tbody.innerHTML='';
+      const countEl = document.getElementById('count'); countEl.textContent = filtered.length;
+      pageSize = parseInt(document.getElementById('pageSize').value,10);
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if(page > totalPages) page = totalPages;
+      document.getElementById('currentPage').textContent = page;
+
+      const start = (page-1)*pageSize; const end = start + pageSize;
+      const pageItems = filtered.slice(start,end);
+      if(pageItems.length===0){
+        const tr = document.createElement('tr');
+        const td = document.createElement('td'); td.colSpan=4; td.innerHTML='<small class="muted">No students found</small>';
+        tr.appendChild(td); tbody.appendChild(tr); return;
+      }
+
+      for(const s of pageItems){
+        const tr = document.createElement('tr');
+        const tdRoll = document.createElement('td'); tdRoll.textContent = s.roll; tr.appendChild(tdRoll);
+        const tdName = document.createElement('td'); tdName.innerHTML = `<strong>${escapeHtml(s.name||'')}</strong>`; tr.appendChild(tdName);
+        const tdBranch = document.createElement('td'); tdBranch.textContent = s.branch || ''; tr.appendChild(tdBranch);
+        const tdActions = document.createElement('td');
+        tdActions.style.display='flex'; tdActions.style.gap='8px';
+
+        const editBtn = document.createElement('button'); editBtn.className='btn btn-ghost'; editBtn.textContent='Edit';
+        editBtn.onclick = ()=>populateFormForEdit(s);
+        const delBtn = document.createElement('button'); delBtn.className='btn btn-danger'; delBtn.textContent='Delete';
+        delBtn.onclick = ()=>confirmDelete(s.roll);
+        tdActions.appendChild(editBtn); tdActions.appendChild(delBtn);
+        tr.appendChild(tdActions);
+        tbody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(str){ return String(str).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
+
+    /* ---------- Form actions ---------- */
+    function populateFormForEdit(s){
+      document.getElementById('roll').value = s.roll;
+      document.getElementById('name').value = s.name;
+      document.getElementById('branch').value = s.branch;
+      window.scrollTo({top:0,behavior:'smooth'});
+      toast('Populated form for edit');
+    }
+
+    document.getElementById('resetBtn').addEventListener('click', ()=>{
+      document.getElementById('studentForm').reset();
+    });
+
+    document.getElementById('saveBtn').addEventListener('click', async ()=>{
+      const roll = parseInt(document.getElementById('roll').value,10);
+      const name = document.getElementById('name').value.trim();
+      const branch = document.getElementById('branch').value.trim();
+      if(!roll || !name || !branch){ toast('Please fill all fields'); return; }
+      const payload = {roll, name, branch};
+      // check if roll exists locally -> update
+      const exists = students.find(s=>s.roll===roll);
+      try{
+        if(exists){
+          await updateStudentApi(roll, payload);
+          toast('Student updated');
+        } else {
+          await addStudentApi(payload);
+          toast('Student added');
+        }
+        await fetchStudents();
+        document.getElementById('studentForm').reset();
+      }catch(err){
+        toast('Save failed: '+err.message);
+      }
+    });
+
+    /* ---------- Delete flow (with modal confirm) ---------- */
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalBody = document.getElementById('modalBody');
+    const modalConfirm = document.getElementById('modalConfirm');
+    const modalCancel = document.getElementById('modalCancel');
+
+    function confirmDelete(roll){
+      lastDeleted = roll;
+      modalBody.textContent = `Delete student with roll ${roll}? This action cannot be undone.`;
+      modalBackdrop.style.display='flex';
+    }
+    modalCancel.addEventListener('click', ()=>{ modalBackdrop.style.display='none'; lastDeleted=null; });
+    modalConfirm.addEventListener('click', async ()=>{
+      if(lastDeleted==null) return;
+      try{
+        await deleteStudentApi(lastDeleted);
+        toast('Deleted student '+lastDeleted);
+        modalBackdrop.style.display='none'; lastDeleted=null;
+        await fetchStudents();
+      }catch(err){ toast('Delete failed: '+err.message); }
+    });
+
+    /* ---------- Pagination & controls ---------- */
+    document.getElementById('nextPage').addEventListener('click', ()=>{ page++; renderTable(); });
+    document.getElementById('prevPage').addEventListener('click', ()=>{ if(page>1) page--; renderTable(); });
+    document.getElementById('pageSize').addEventListener('change', ()=>{ page=1; renderTable(); });
+    document.getElementById('searchInput').addEventListener('input', ()=>{ page=1; applyFilters(); });
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchStudents);
+    document.getElementById('exportBtn').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(students,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='students.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    /* ---------- Startup ---------- */
+    (async function init(){
+      setServerStatus('Connecting...');
+      await fetchStudents();
+    })();
+
+    /* ---------- small niceties ---------- */
+    // optimistic UI: refetch regularly to keep data fresh
+    setInterval(()=>fetchStudents(), 1000*30);
+</script>
+</body>
+</html>
